@@ -670,19 +670,57 @@
                             </button>
                         </div>
                         <pre id="gas-code-block" class="bg-slate-950/60 border border-white/15 rounded-xl p-4 text-[11px] leading-relaxed text-cyan-100 overflow-x-auto max-h-80">// Tempel kode ini di Google Sheet > Extensions > Apps Script > Code.gs
-// Script ini otomatis membuat 2 tab sheet: Master_Item dan Log_Transaksi
-// Lalu Deploy > New deployment > Web app (Who has access: Anyone)
+// Lalu Deploy > Manage deployments > Edit > New version (Who has access: Anyone)
+
+var DEFAULT_ITEMS = [
+  ['3120001201', 'Pac', 'Chemical', 'Kg', 1200, 1000, 10300],
+  ['3120000248', 'Sodium chloride', 'Chemical', 'Kg', 10500, 9500, 1650],
+  ['3120001203', 'Anion', 'Chemical', 'Kg', 75, 60, 50000],
+  ['3120001202', 'Cation', 'Chemical', 'Kg', 70, 60, 63000],
+  ['3120000264', 'Sodium hypo chloride', 'Chemical', 'Kg', 850, 1000, 3500],
+  ['3180000145', 'Asc Ameroyal', 'Chemical', 'Pail', 4, 3, 2612500],
+  ['3185000544', 'Biospheres', 'Chemical', 'Pail', 3, 2, 2500000],
+  ['3120000259', 'Boiler mate', 'Chemical', 'Pail', 6, 7, 910000],
+  ['3185000612', 'CT UTY Archem 261', 'Chemical', 'Set', 3, 2, 1008000],
+  ['3185000613', 'CT UTY Archem 262', 'Chemical', 'Set', 3, 2, 1020000],
+  ['3185000614', 'CT UTY Archem 263', 'Chemical', 'Set', 3, 2, 1092000],
+  ['3170004368', 'Cartridge filter 0,5uM', 'Filter', 'Pcs', 60, 75, 65000],
+  ['3170011783', 'Cartridge filter 20uM', 'Filter', 'Pcs', 90, 75, 62000],
+  ['3170002982', 'Bag filter', 'Filter', 'Pcs', 65, 55, 60000],
+  ['3170004800', 'Ro membrane', 'Filter', 'Pcs', 12, 10, 9400000],
+  ['3183000120', 'Reagent Free chlorine', 'Chemical', 'Pack', 5, 4, 850000],
+  ['3185000595', 'Reagent COD', 'Chemical', 'Box', 4, 5, 1200000]
+];
 
 function setupSheets() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss.getSheetByName('Master_Item')) {
-    var m = ss.insertSheet('Master_Item');
+  var m = ss.getSheetByName('Master_Item');
+  if (!m) {
+    m = ss.insertSheet('Master_Item');
     m.appendRow(['Kode_SKU', 'Nama_Item', 'Kategori', 'Satuan', 'Stok_Akhir', 'Min_Stok_ROP', 'Harga_Satuan']);
+    DEFAULT_ITEMS.forEach(function(row) { m.appendRow(row); });
+  } else if (m.getLastRow() < 2) {
+    DEFAULT_ITEMS.forEach(function(row) { m.appendRow(row); });
   }
-  if (!ss.getSheetByName('Log_Transaksi')) {
-    var t = ss.insertSheet('Log_Transaksi');
+  var t = ss.getSheetByName('Log_Transaksi');
+  if (!t) {
+    t = ss.insertSheet('Log_Transaksi');
     t.appendRow(['ID', 'Tanggal', 'User', 'Tipe', 'Kode_SKU', 'Nama_Item', 'Qty', 'Keterangan', 'Status']);
   }
+}
+
+function updateMasterStock(ss, sku, type, qty) {
+  var m = ss.getSheetByName('Master_Item');
+  var values = m.getDataRange().getValues();
+  for (var i = 1; i < values.length; i++) {
+    if (String(values[i][0]) === String(sku)) {
+      var cur = Number(values[i][4]) || 0;
+      var next = (type === 'IN') ? (cur + Number(qty)) : Math.max(0, cur - Number(qty));
+      m.getRange(i + 1, 5).setValue(next);
+      return true;
+    }
+  }
+  return false;
 }
 
 function doGet(e) {
@@ -707,13 +745,34 @@ function doPost(e) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var data = JSON.parse(e.postData.contents);
   var txSheet = ss.getSheetByName('Log_Transaksi');
+
   if (data.action === 'addTx') {
+    var tx = data.tx;
     txSheet.appendRow([
-      data.tx.id, data.tx.date, data.tx.user, data.tx.type,
-      data.tx.sku, data.tx.itemName, data.tx.qty, data.tx.note, data.tx.status
+      tx.id, tx.date, tx.user, tx.type,
+      tx.sku, tx.itemName, tx.qty, tx.note, tx.status
     ]);
+    if (tx.status === 'Approved') {
+      updateMasterStock(ss, tx.sku, tx.type, tx.qty);
+    }
     return jsonResponse({ status: 'ok' });
   }
+
+  if (data.action === 'updateStatus') {
+    var values = txSheet.getDataRange().getValues();
+    for (var i = 1; i < values.length; i++) {
+      if (String(values[i][0]) === String(data.id)) {
+        var oldStatus = String(values[i][8]);
+        txSheet.getRange(i + 1, 9).setValue(data.status);
+        if (oldStatus === 'Pending' && data.status === 'Approved') {
+          updateMasterStock(ss, values[i][4], values[i][3], values[i][6]);
+        }
+        break;
+      }
+    }
+    return jsonResponse({ status: 'ok' });
+  }
+
   return jsonResponse({ status: 'ok' });
 }
 
@@ -844,6 +903,9 @@ function jsonResponse(obj) {
         ];
 
         // ===================== STATE MANAGEMENT =====================
+        // Tempel URL Web App Google Apps Script Anda di bawah ini agar SEMUA HP/PC otomatis terhubung
+        const DEFAULT_GS_URL = 'https://script.google.com/macros/s/AKfycbzlokh2GQqGLXBv3Oj4La_0Cr645l01MudPuBvt5AhbHRNQSiZWxs9Oa_Wqd8pGRAfU/exec';
+
         let currentUser = null;
         let items = [];
         let transactions = [];
@@ -854,7 +916,7 @@ function jsonResponse(obj) {
         function loadData() {
             items = JSON.parse(localStorage.getItem('hci_items_v2')) || INITIAL_ITEMS;
             transactions = JSON.parse(localStorage.getItem('hci_tx_v2')) || INITIAL_TX;
-            gsUrl = localStorage.getItem('hci_gs_url') || '';
+            gsUrl = localStorage.getItem('hci_gs_url') || DEFAULT_GS_URL;
             const savedUser = localStorage.getItem('hci_current_user');
             if (savedUser) {
                 currentUser = JSON.parse(savedUser);
