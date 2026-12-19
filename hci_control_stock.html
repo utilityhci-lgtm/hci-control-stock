@@ -1,0 +1,1550 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HCI Control Stock — Utility Inventory Management</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        /* Base Theme & Glassmorphism Styles */
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.08);
+            --glass-bg-strong: rgba(255, 255, 255, 0.14);
+            --glass-border: rgba(255, 255, 255, 0.22);
+            --glass-border-light: rgba(255, 255, 255, 0.35);
+            --glass-shadow: 0 8px 32px 0 rgba(2, 16, 30, 0.45);
+        }
+
+        * {
+            font-family: 'Inter', sans-serif;
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            color: #e2e8f0;
+            background: #071925;
+            background-image:
+                radial-gradient(at 10% 15%, rgba(14, 165, 233, 0.28) 0px, transparent 45%),
+                radial-gradient(at 88% 12%, rgba(20, 184, 166, 0.22) 0px, transparent 40%),
+                radial-gradient(at 80% 85%, rgba(6, 182, 212, 0.20) 0px, transparent 45%),
+                radial-gradient(at 18% 82%, rgba(30, 58, 138, 0.35) 0px, transparent 50%),
+                linear-gradient(135deg, #06131d 0%, #0b2538 45%, #071a26 100%);
+            background-attachment: fixed;
+            overflow-x: hidden;
+        }
+
+        /* Decorative Blurred Orbs */
+        .orb {
+            position: fixed;
+            border-radius: 9999px;
+            filter: blur(75px);
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.45;
+        }
+        .orb-1 { width: 380px; height: 380px; background: #06b6d4; top: -80px; left: -60px; }
+        .orb-2 { width: 320px; height: 320px; background: #0d9488; bottom: -60px; right: 5%; }
+        .orb-3 { width: 260px; height: 260px; background: #0284c7; top: 40%; right: 30%; }
+
+        /* Glass Surfaces */
+        .glass-panel {
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.05) 100%);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid var(--glass-border);
+            box-shadow: var(--glass-shadow), inset 0 1px 0 0 rgba(255, 255, 255, 0.28);
+            border-radius: 1.35rem;
+        }
+
+        .glass-card {
+            background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 100%);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 10px 28px rgba(3, 18, 32, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+            border-radius: 1.25rem;
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }
+        .glass-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(125, 211, 252, 0.45);
+        }
+
+        .glass-pill {
+            background: rgba(255, 255, 255, 0.09);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            backdrop-filter: blur(10px);
+            transition: all 0.2s ease;
+        }
+        .glass-pill:hover {
+            background: rgba(255, 255, 255, 0.18);
+            border-color: rgba(255, 255, 255, 0.32);
+        }
+        .glass-pill.active {
+            background: linear-gradient(90deg, rgba(6, 182, 212, 0.85) 0%, rgba(14, 165, 233, 0.72) 100%);
+            border-color: rgba(186, 230, 253, 0.65);
+            color: #ffffff;
+            box-shadow: 0 4px 16px rgba(6, 182, 212, 0.38);
+        }
+
+        .glass-input {
+            background: rgba(6, 24, 38, 0.48);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            color: #f1f5f9;
+            border-radius: 0.85rem;
+            transition: all 0.2s ease;
+        }
+        .glass-input:focus {
+            outline: none;
+            border-color: #38bdf8;
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25);
+            background: rgba(6, 24, 38, 0.68);
+        }
+        .glass-input::placeholder {
+            color: rgba(203, 213, 225, 0.55);
+        }
+        select.glass-input option {
+            background-color: #0b2538;
+            color: #f1f5f9;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); border-radius: 99px; }
+        ::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 99px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.6); }
+
+        /* Animations */
+        .fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-cyan-500/40 selection:text-white">
+    <!-- Background Decorative Orbs -->
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+
+    <!-- Custom Toast / Notification Container (No alert()) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- ======================== LOGIN VIEW ======================== -->
+    <div id="login-view" class="relative z-10 min-h-screen flex flex-col items-center justify-center p-4 sm:p-6">
+        <div class="glass-panel w-full max-w-md p-6 sm:p-8 fade-in">
+            <!-- Brand Header -->
+            <div class="flex flex-col items-center text-center mb-7">
+                <div class="bg-white/95 px-5 py-3 rounded-2xl border border-cyan-200/60 shadow-lg shadow-cyan-500/20 mb-4 flex flex-col items-center justify-center">
+                    <!-- Logo THC PT. Hon Chuan Indonesia -->
+                    <svg class="w-28 h-auto" viewBox="0 0 220 118" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logo THC PT. Hon Chuan Indonesia">
+                        <rect x="34" y="8" width="152" height="100" rx="8" fill="#004195"/>
+                        <rect x="98" y="4" width="24" height="10" rx="3" fill="#ffffff"/>
+                        <rect x="98" y="104" width="24" height="10" rx="3" fill="#ffffff"/>
+                        <ellipse cx="110" cy="58" rx="64" ry="43" fill="#ffffff"/>
+                        <text x="110" y="72" text-anchor="middle" font-family="Arial Black, Inter, sans-serif" font-weight="900" font-size="40" letter-spacing="1.5" fill="#004195">THC</text>
+                    </svg>
+                    <span class="text-[11px] font-extrabold tracking-tight text-slate-900 mt-1">PT. HON CHUAN INDONESIA</span>
+                </div>
+                <h1 class="text-2xl font-bold tracking-tight text-white">HCI Control Stock</h1>
+                <p class="text-sm text-cyan-200/80 mt-1">Utility Inventory Management • v1.0</p>
+            </div>
+
+            <!-- Login Form -->
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-cyan-100/90 uppercase tracking-wider mb-1.5">Username</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-cyan-200/60 text-sm"></i>
+                        <input id="login-username" type="text" required autocomplete="username" placeholder="Masukkan username..." class="glass-input w-full pl-10 pr-4 py-2.5 text-sm">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-cyan-100/90 uppercase tracking-wider mb-1.5">Password</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-cyan-200/60 text-sm"></i>
+                        <input id="login-password" type="password" required autocomplete="current-password" placeholder="Masukkan password..." class="glass-input w-full pl-10 pr-10 py-2.5 text-sm">
+                        <button type="button" id="toggle-pwd" class="absolute right-3 top-1/2 -translate-y-1/2 text-cyan-200/60 hover:text-white transition">
+                            <i class="fa-regular fa-eye text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+                <div id="login-error" class="hidden text-xs bg-rose-500/20 border border-rose-400/40 text-rose-200 rounded-xl px-3.5 py-2.5 flex items-center gap-2">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                    <span id="login-error-text">Username atau password salah.</span>
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-cyan-500 to-sky-600 hover:from-cyan-400 hover:to-sky-500 shadow-lg shadow-cyan-600/30 border border-cyan-300/40 transition active:scale-[0.99] flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                    Masuk ke Dashboard
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ======================== MAIN APP SHELL ======================== -->
+    <div id="app-view" class="hidden relative z-10 min-h-screen flex flex-col lg:flex-row p-2.5 sm:p-4 gap-3 sm:gap-4 max-w-[1600px] mx-auto">
+
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebar-backdrop" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-30 lg:hidden" onclick="toggleMobileSidebar(false)"></div>
+
+        <!-- SIDEBAR -->
+        <aside id="sidebar" class="glass-panel fixed lg:static inset-y-3 left-3 z-40 w-[268px] shrink-0 flex flex-col justify-between p-4 transform -translate-x-[115%] lg:translate-x-0 transition-transform duration-300 ease-out">
+            <div>
+                <!-- Brand -->
+                <div class="flex items-center justify-between px-1 mb-6">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-11 rounded-xl bg-white/95 border border-cyan-200/60 flex items-center justify-center shrink-0 shadow-md p-1">
+                            <!-- Logo THC -->
+                            <svg class="w-full h-auto" viewBox="0 0 220 118" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logo THC">
+                                <rect x="34" y="8" width="152" height="100" rx="8" fill="#004195"/>
+                                <rect x="98" y="4" width="24" height="10" rx="3" fill="#ffffff"/>
+                                <rect x="98" y="104" width="24" height="10" rx="3" fill="#ffffff"/>
+                                <ellipse cx="110" cy="58" rx="64" ry="43" fill="#ffffff"/>
+                                <text x="110" y="72" text-anchor="middle" font-family="Arial Black, Inter, sans-serif" font-weight="900" font-size="40" letter-spacing="1.5" fill="#004195">THC</text>
+                            </svg>
+                        </div>
+                        <div class="leading-tight">
+                            <div class="font-bold text-white text-[15px] tracking-tight">HCI Control Stock</div>
+                            <div class="text-[10px] text-cyan-200/80">PT. Hon Chuan Indonesia</div>
+                        </div>
+                    </div>
+                    <button class="lg:hidden text-slate-300 hover:text-white p-1" onclick="toggleMobileSidebar(false)">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+
+                <!-- Navigation Menu -->
+                <div class="text-[10px] font-semibold uppercase tracking-widest text-slate-300/70 px-3 mb-2">Menu</div>
+                <nav class="space-y-2" id="sidebar-nav">
+                    <button data-tab="dashboard" onclick="navigate('dashboard')" class="nav-btn glass-pill active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-left">
+                        <i class="fa-solid fa-table-cells-large w-5 text-center"></i>
+                        <span>Dashboard</span>
+                    </button>
+                    <button data-tab="input" onclick="navigate('input')" class="nav-btn glass-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-100 text-left">
+                        <i class="fa-solid fa-right-left w-5 text-center text-cyan-200"></i>
+                        <span>Input Masuk / Keluar</span>
+                    </button>
+                    <button data-tab="stock" onclick="navigate('stock')" class="nav-btn glass-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-100 text-left">
+                        <i class="fa-solid fa-boxes-stacked w-5 text-center text-cyan-200"></i>
+                        <span>Stok Online</span>
+                    </button>
+                    <!-- Admin Only Menus -->
+                    <button data-tab="logs" data-role="admin" onclick="navigate('logs')" class="nav-btn glass-pill w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-100 text-left">
+                        <span class="flex items-center gap-3">
+                            <i class="fa-solid fa-clipboard-check w-5 text-center text-cyan-200"></i>
+                            <span>Log & Approval</span>
+                        </span>
+                        <span id="sidebar-pending-badge" class="hidden text-[11px] font-bold bg-amber-400/90 text-slate-900 px-2 py-0.5 rounded-full">0</span>
+                    </button>
+                    <button data-tab="analytics" data-role="admin" onclick="navigate('analytics')" class="nav-btn glass-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-100 text-left">
+                        <i class="fa-solid fa-chart-column w-5 text-center text-cyan-200"></i>
+                        <span>Analitik Bulanan</span>
+                    </button>
+                    <button data-tab="settings" data-role="admin" onclick="navigate('settings')" class="nav-btn glass-pill w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-100 text-left">
+                        <i class="fa-solid fa-gear w-5 text-center text-cyan-200"></i>
+                        <span>Google Sheets</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- User Profile & Logout -->
+            <div class="pt-4 mt-6 border-t border-white/15">
+                <div class="flex items-center gap-3 px-2 mb-3">
+                    <div id="user-avatar" class="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center font-bold text-white shadow-md shrink-0">A</div>
+                    <div class="min-w-0">
+                        <div id="user-display-name" class="text-sm font-semibold text-white truncate">Admin</div>
+                        <div id="user-display-role" class="text-[11px] text-cyan-200/80 truncate">Administrator</div>
+                    </div>
+                </div>
+                <button onclick="logout()" class="glass-pill w-full py-2.5 rounded-xl text-sm font-medium text-slate-100 hover:bg-rose-500/25 hover:border-rose-400/40 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    Log Out
+                </button>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT AREA -->
+        <main class="flex-1 flex flex-col gap-3 sm:gap-4 min-w-0">
+
+            <!-- TOP BAR -->
+            <header class="glass-panel px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <button class="lg:hidden glass-pill w-10 h-10 rounded-xl flex items-center justify-center text-white" onclick="toggleMobileSidebar(true)">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <div>
+                        <h2 id="page-title" class="text-lg sm:text-xl font-bold text-white tracking-tight leading-tight">Dashboard</h2>
+                        <div class="flex items-center gap-1.5 text-[11px] sm:text-xs text-cyan-200/80 mt-0.5">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block animate-pulse"></span>
+                            <span id="sync-status-text">Online • Synced via Local Storage</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2.5 w-full sm:w-auto">
+                    <div class="relative flex-1 sm:w-64 md:w-72">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-300/70 text-xs"></i>
+                        <input id="global-search" type="text" placeholder="Cari SKU / nama barang..." class="glass-input w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-full">
+                    </div>
+                    <!-- Notification Bell -->
+                    <div class="relative">
+                        <button id="notif-btn" onclick="toggleNotifDropdown()" class="glass-pill w-10 h-10 rounded-full flex items-center justify-center text-white relative">
+                            <i class="fa-solid fa-bell text-sm"></i>
+                            <span id="notif-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow">0</span>
+                        </button>
+                        <div id="notif-dropdown" class="hidden absolute right-0 mt-2 w-72 sm:w-80 glass-panel p-3.5 z-50 border border-white/25">
+                            <div class="flex items-center justify-between mb-2 pb-2 border-b border-white/15">
+                                <span class="text-xs font-semibold text-white">Notifikasi Inventaris</span>
+                                <span class="text-[10px] text-cyan-300" id="notif-count-label">0 aktif</span>
+                            </div>
+                            <div id="notif-list" class="space-y-2 max-h-60 overflow-y-auto text-xs"></div>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- ================= TAB 1: DASHBOARD ================= -->
+            <section id="tab-dashboard" class="tab-content space-y-4 fade-in">
+                <!-- 4 KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 sm:gap-4">
+                    <div class="glass-card p-4 flex flex-col items-center text-center">
+                        <div class="w-11 h-11 rounded-2xl bg-cyan-400/20 border border-cyan-300/35 flex items-center justify-center text-cyan-300 text-lg mb-2.5">
+                            <i class="fa-solid fa-cube"></i>
+                        </div>
+                        <div class="text-[11px] font-medium text-slate-200/80">Total Item / SKU</div>
+                        <div id="kpi-total-sku" class="text-2xl font-extrabold text-white mt-1">0</div>
+                        <div class="text-[10px] text-emerald-300 mt-1"><i class="fa-solid fa-circle-check mr-1"></i>Master SKU aktif</div>
+                    </div>
+                    <div class="glass-card p-4 flex flex-col items-center text-center">
+                        <div class="w-11 h-11 rounded-2xl bg-emerald-400/20 border border-emerald-300/35 flex items-center justify-center text-emerald-300 text-lg mb-2.5">
+                            <i class="fa-solid fa-shield-check"></i>
+                        </div>
+                        <div class="text-[11px] font-medium text-slate-200/80">Status Aman</div>
+                        <div id="kpi-safe-stock" class="text-2xl font-extrabold text-white mt-1">0</div>
+                        <div class="text-[10px] text-emerald-300 mt-1"><i class="fa-solid fa-check mr-1"></i>Di atas Min. ROP</div>
+                    </div>
+                    <div class="glass-card p-4 flex flex-col items-center text-center">
+                        <div class="w-11 h-11 rounded-2xl bg-amber-400/20 border border-amber-300/35 flex items-center justify-center text-amber-300 text-lg mb-2.5">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                        </div>
+                        <div class="text-[11px] font-medium text-slate-200/80">Perlu Reorder</div>
+                        <div id="kpi-low-stock" class="text-2xl font-extrabold text-white mt-1">0</div>
+                        <div class="text-[10px] text-amber-300 mt-1"><i class="fa-solid fa-arrow-down mr-1"></i>Di bawah Min. ROP</div>
+                    </div>
+                    <div class="glass-card p-4 flex flex-col items-center text-center">
+                        <div class="w-11 h-11 rounded-2xl bg-sky-400/20 border border-sky-300/35 flex items-center justify-center text-sky-300 text-lg mb-2.5">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+                        </div>
+                        <div class="text-[11px] font-medium text-slate-200/80">Pending Approval</div>
+                        <div id="kpi-pending" class="text-2xl font-extrabold text-white mt-1">0</div>
+                        <div class="text-[10px] text-sky-200 mt-1"><i class="fa-solid fa-hourglass-half mr-1"></i>Menunggu Admin</div>
+                    </div>
+                    <div class="glass-card p-4 flex flex-col items-center text-center sm:col-span-2 xl:col-span-1">
+                        <div class="w-11 h-11 rounded-2xl bg-teal-400/20 border border-teal-300/35 flex items-center justify-center text-teal-300 text-lg mb-2.5">
+                            <i class="fa-solid fa-coins"></i>
+                        </div>
+                        <div class="text-[11px] font-medium text-slate-200/80">Nilai Stok Akhir</div>
+                        <div id="kpi-total-value" class="text-lg sm:text-xl font-extrabold text-white mt-1.5">Rp 0</div>
+                        <div class="text-[10px] text-teal-200 mt-1"><i class="fa-solid fa-calculator mr-1"></i>Total valuasi stok</div>
+                    </div>
+                </div>
+
+                <!-- Middle Row: Chart & Recent Transactions -->
+                <div class="grid grid-cols-1 xl:grid-cols-12 gap-3 sm:gap-4">
+                    <!-- Trend Chart -->
+                    <div class="glass-panel p-4 sm:p-5 xl:col-span-6 flex flex-col">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                            <div>
+                                <h3 class="text-base font-bold text-white">Tren Stok & Barang Keluar</h3>
+                                <p class="text-[11px] text-slate-300/75">Perbandingan pergerakan 6 bulan terakhir</p>
+                            </div>
+                            <span class="glass-pill text-[11px] px-3 py-1 rounded-full text-cyan-200">6 Bulan Terakhir</span>
+                        </div>
+                        <div class="relative flex-1 min-h-[240px]">
+                            <canvas id="dashboardTrendChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Recent Transactions Table -->
+                    <div class="glass-panel p-4 sm:p-5 xl:col-span-6 flex flex-col">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                            <div>
+                                <h3 class="text-base font-bold text-white">Transaksi Terbaru</h3>
+                                <p class="text-[11px] text-slate-300/75">Aktivitas masuk & keluar terkini</p>
+                            </div>
+                            <button onclick="openTxModal()" class="glass-pill px-3.5 py-1.5 rounded-full text-xs font-semibold text-white bg-cyan-500/30 hover:bg-cyan-500/50 border-cyan-300/40 flex items-center gap-1.5">
+                                <i class="fa-solid fa-plus"></i> Input Transaksi
+                            </button>
+                        </div>
+                        <div class="overflow-x-auto flex-1">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="border-b border-white/15 text-slate-300/80 uppercase text-[10px] tracking-wider">
+                                        <th class="py-2.5 pr-3">ID</th>
+                                        <th class="py-2.5 pr-3">Barang</th>
+                                        <th class="py-2.5 pr-3">Tipe</th>
+                                        <th class="py-2.5 pr-3 text-right">Qty</th>
+                                        <th class="py-2.5 pr-3">Status</th>
+                                        <th class="py-2.5 text-right">Tanggal</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="recent-tx-body" class="divide-y divide-white/10"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom Row: Inventory Alerts -->
+                <div class="glass-panel p-4 sm:p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-bell text-amber-300"></i> Peringatan Inventaris (Inventory Alerts)
+                        </h3>
+                    </div>
+                    <div id="inventory-alerts-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+                </div>
+            </section>
+
+            <!-- ================= TAB 2: INPUT MASUK / KELUAR ================= -->
+            <section id="tab-input" class="tab-content hidden fade-in">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                    <div class="glass-panel p-5 sm:p-6 lg:col-span-7">
+                        <div class="mb-5">
+                            <h3 class="text-lg font-bold text-white">Form Input Barang Masuk / Keluar</h3>
+                            <p class="text-xs text-slate-300/80 mt-0.5">Barang <span class="text-emerald-300 font-medium">Masuk</span> langsung menambah stok. Barang <span class="text-amber-300 font-medium">Keluar</span> dari Operator berstatus <span class="font-semibold">Pending</span> menunggu persetujuan Admin.</p>
+                        </div>
+                        <form id="tx-page-form" class="space-y-4">
+                            <div class="grid grid-cols-2 gap-3">
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="txType" value="IN" class="peer sr-only" checked>
+                                    <div class="glass-pill peer-checked:bg-emerald-500/35 peer-checked:border-emerald-300/60 peer-checked:text-white rounded-xl p-3 text-center text-sm font-semibold flex items-center justify-center gap-2">
+                                        <i class="fa-solid fa-arrow-down text-emerald-300"></i> Barang Masuk
+                                    </div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="txType" value="OUT" class="peer sr-only">
+                                    <div class="glass-pill peer-checked:bg-amber-500/35 peer-checked:border-amber-300/60 peer-checked:text-white rounded-xl p-3 text-center text-sm font-semibold flex items-center justify-center gap-2">
+                                        <i class="fa-solid fa-arrow-up text-amber-300"></i> Barang Keluar
+                                    </div>
+                                </label>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-cyan-100/90 mb-1.5">Pilih Item / SKU</label>
+                                <select id="tx-sku" required class="glass-input w-full px-3.5 py-2.5 text-sm"></select>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-medium text-cyan-100/90 mb-1.5">Jumlah (Qty)</label>
+                                    <input id="tx-qty" type="number" min="1" required placeholder="Contoh: 10" class="glass-input w-full px-3.5 py-2.5 text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-cyan-100/90 mb-1.5">Tanggal Transaksi</label>
+                                    <input id="tx-date" type="date" required class="glass-input w-full px-3.5 py-2.5 text-sm">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-cyan-100/90 mb-1.5">Keterangan / Keperluan</label>
+                                <textarea id="tx-note" rows="3" required placeholder="Contoh: Penggantian filter RO Line 2 / Restock PO #123" class="glass-input w-full px-3.5 py-2.5 text-sm"></textarea>
+                            </div>
+                            <button type="submit" class="w-full py-3 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-cyan-500 to-sky-600 hover:from-cyan-400 hover:to-sky-500 shadow-lg shadow-cyan-600/25 border border-cyan-300/40 transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-paper-plane"></i> Simpan Transaksi
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Quick Info Sidebar -->
+                    <div class="glass-panel p-5 lg:col-span-5 flex flex-col gap-4">
+                        <h4 class="text-sm font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-circle-info text-cyan-300"></i> Informasi Stok Terpilih
+                        </h4>
+                        <div id="selected-item-preview" class="glass-card p-4 space-y-2 text-sm">
+                            <div class="text-slate-300/75 text-xs">Pilih item pada dropdown untuk melihat stok terkini.</div>
+                        </div>
+                        <div class="mt-auto bg-cyan-500/10 border border-cyan-300/25 rounded-xl p-4 text-xs text-cyan-100/90 space-y-1.5">
+                            <div class="font-semibold text-white"><i class="fa-solid fa-shield-halved mr-1.5"></i>Alur Validasi</div>
+                            <p>• Setiap transaksi mencatat nama user aktif (<span id="info-active-user" class="font-semibold text-cyan-300">-</span>).</p>
+                            <p>• Stok keluar wajib disetujui Admin sebelum memotong stok secara permanen.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= TAB 3: STOK ONLINE ================= -->
+            <section id="tab-stock" class="tab-content hidden fade-in">
+                <div class="glass-panel p-4 sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h3 class="text-lg font-bold text-white">Stok Online Utilitas</h3>
+                            <p class="text-xs text-slate-300/80">Daftar stok terupdate real-time seluruh SKU</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <select id="stock-filter-cat" onchange="renderStockTable()" class="glass-input px-3 py-2 text-xs">
+                                <option value="">Semua Kategori</option>
+                                <option value="Chemical">Chemical</option>
+                                <option value="Filter">Filter</option>
+                            </select>
+                            <button onclick="openTxModal()" class="glass-pill px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-cyan-500/30 hover:bg-cyan-500/50 border-cyan-300/40">
+                                <i class="fa-solid fa-plus mr-1"></i> Transaksi
+                            </button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                            <thead>
+                                <tr class="border-b border-white/15 text-slate-300/80 uppercase text-[10px] tracking-wider">
+                                    <th class="py-3 pr-3">Kode SKU</th>
+                                    <th class="py-3 pr-3">Nama Item</th>
+                                    <th class="py-3 pr-3">Kategori</th>
+                                    <th class="py-3 pr-3">Satuan</th>
+                                    <th class="py-3 pr-3 text-right">Stok Akhir</th>
+                                    <th class="py-3 pr-3 text-right">Min. Stok (ROP)</th>
+                                    <th class="py-3 pr-3 text-right">Nilai Stok (Rp)</th>
+                                    <th class="py-3 text-center">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="stock-table-body" class="divide-y divide-white/10"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= TAB 4: LOG & APPROVAL (ADMIN ONLY) ================= -->
+            <section id="tab-logs" class="tab-content hidden fade-in space-y-4">
+                <div class="glass-panel p-4 sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h3 class="text-lg font-bold text-white">Log Transaksi & Approval</h3>
+                            <p class="text-xs text-slate-300/80">Filter audit per tanggal / SKU dan persetujuan barang keluar</p>
+                        </div>
+                        <button onclick="exportLogsCSV()" class="glass-pill px-3.5 py-2 rounded-xl text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 border-emerald-300/35 flex items-center gap-1.5">
+                            <i class="fa-solid fa-file-csv"></i> Export CSV
+                        </button>
+                    </div>
+
+                    <!-- Audit Filters -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 mb-4 p-3 rounded-2xl bg-slate-950/25 border border-white/10">
+                        <div>
+                            <label class="block text-[10px] uppercase text-slate-300/75 mb-1">Dari Tanggal</label>
+                            <input id="filter-date-start" type="date" onchange="renderLogsTable()" class="glass-input w-full px-2.5 py-1.5 text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] uppercase text-slate-300/75 mb-1">Sampai Tanggal</label>
+                            <input id="filter-date-end" type="date" onchange="renderLogsTable()" class="glass-input w-full px-2.5 py-1.5 text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] uppercase text-slate-300/75 mb-1">Item / SKU</label>
+                            <select id="filter-sku" onchange="renderLogsTable()" class="glass-input w-full px-2.5 py-1.5 text-xs"></select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] uppercase text-slate-300/75 mb-1">Tipe</label>
+                            <select id="filter-type" onchange="renderLogsTable()" class="glass-input w-full px-2.5 py-1.5 text-xs">
+                                <option value="">Semua Tipe</option>
+                                <option value="IN">Barang Masuk</option>
+                                <option value="OUT">Barang Keluar</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] uppercase text-slate-300/75 mb-1">Status</label>
+                            <select id="filter-status" onchange="renderLogsTable()" class="glass-input w-full px-2.5 py-1.5 text-xs">
+                                <option value="">Semua Status</option>
+                                <option value="Pending">Pending</option>
+                                <option value="Approved">Approved</option>
+                                <option value="Rejected">Rejected</option>
+                            </select>
+                        </div>
+                        <div class="flex items-end">
+                            <button onclick="resetLogFilters()" class="glass-pill w-full py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:text-white">
+                                <i class="fa-solid fa-rotate-left mr-1"></i> Reset Filter
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="border-b border-white/15 text-slate-300/80 uppercase text-[10px] tracking-wider">
+                                    <th class="py-3 pr-3">ID</th>
+                                    <th class="py-3 pr-3">Tanggal</th>
+                                    <th class="py-3 pr-3">User</th>
+                                    <th class="py-3 pr-3">Tipe</th>
+                                    <th class="py-3 pr-3">SKU</th>
+                                    <th class="py-3 pr-3">Nama Barang</th>
+                                    <th class="py-3 pr-3 text-right">Qty</th>
+                                    <th class="py-3 pr-3">Keterangan</th>
+                                    <th class="py-3 pr-3 text-center">Status</th>
+                                    <th class="py-3 text-center">Aksi Persetujuan</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logs-table-body" class="divide-y divide-white/10"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= TAB 5: ANALITIK BULANAN (ADMIN ONLY) ================= -->
+            <section id="tab-analytics" class="tab-content hidden fade-in space-y-4">
+                <div class="glass-panel p-4 sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h3 class="text-lg font-bold text-white">Analitik Perbandingan Barang Keluar Bulanan</h3>
+                            <p class="text-xs text-slate-300/80">Bandingkan pemakaian setiap SKU antar bulan (Jul – Des 2026)</p>
+                        </div>
+                        <select id="analytics-sku-select" onchange="renderAnalytics()" class="glass-input px-3.5 py-2 text-xs sm:text-sm min-w-[220px]">
+                            <option value="ALL">Semua Item (Total Gabungan)</option>
+                        </select>
+                    </div>
+                    <div class="relative h-[300px] sm:h-[340px]">
+                        <canvas id="analyticsBarChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="glass-panel p-4 sm:p-5">
+                    <h4 class="text-sm font-bold text-white mb-3">Ringkasan Barang Keluar per SKU (6 Bulan Terakhir)</h4>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="border-b border-white/15 text-slate-300/80 uppercase text-[10px] tracking-wider">
+                                    <th class="py-2.5 pr-3">SKU</th>
+                                    <th class="py-2.5 pr-3">Nama Barang</th>
+                                    <th class="py-2.5 px-2 text-right">Jul</th>
+                                    <th class="py-2.5 px-2 text-right">Agu</th>
+                                    <th class="py-2.5 px-2 text-right">Sep</th>
+                                    <th class="py-2.5 px-2 text-right">Okt</th>
+                                    <th class="py-2.5 px-2 text-right">Nov</th>
+                                    <th class="py-2.5 px-2 text-right">Des</th>
+                                    <th class="py-2.5 px-2 text-right">Total</th>
+                                    <th class="py-2.5 pl-2 text-right">Trend Nov→Des</th>
+                                </tr>
+                            </thead>
+                            <tbody id="analytics-table-body" class="divide-y divide-white/10"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= TAB 6: PENGATURAN GOOGLE SHEETS (ADMIN ONLY) ================= -->
+            <section id="tab-settings" class="tab-content hidden fade-in space-y-4">
+                <div class="glass-panel p-5 sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="text-lg font-bold text-white">Integrasi Google Sheets</h3>
+                            <p class="text-xs text-slate-300/80">Hubungkan aplikasi ke Google Worksheet melalui Web App URL Google Apps Script</p>
+                        </div>
+                        <span id="gs-status-badge" class="text-xs px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 font-medium">Mode Lokal (LocalStorage)</span>
+                    </div>
+
+                    <div class="space-y-3 mb-5">
+                        <label class="block text-xs font-medium text-cyan-100/90">Google Apps Script Web App URL</label>
+                        <div class="flex flex-col sm:flex-row gap-2.5">
+                            <input id="gs-url-input" type="url" placeholder="https://script.google.com/macros/s/XXXXXXXX/exec" class="glass-input flex-1 px-4 py-2.5 text-sm">
+                            <button onclick="saveAndTestGSUrl()" class="px-5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-white bg-gradient-to-r from-cyan-500 to-sky-600 hover:from-cyan-400 hover:to-sky-500 border border-cyan-300/40 whitespace-nowrap">
+                                <i class="fa-solid fa-floppy-disk mr-1.5"></i> Simpan & Test Koneksi
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-slate-300/70">Selama URL belum diisi, seluruh perubahan stok, transaksi, dan approval tersimpan otomatis di browser (<code class="text-cyan-300">localStorage</code>).</p>
+                    </div>
+
+                    <div class="border-t border-white/15 pt-5">
+                        <div class="flex items-center justify-between mb-2">
+                            <h4 class="text-sm font-bold text-white"><i class="fa-solid fa-code text-cyan-300 mr-1.5"></i>Kode Google Apps Script (<span class="text-cyan-300">Code.gs</span>)</h4>
+                            <button onclick="copyGasCode()" class="glass-pill px-3 py-1.5 rounded-lg text-xs font-medium text-cyan-200 hover:text-white flex items-center gap-1.5">
+                                <i class="fa-regular fa-copy"></i> Copy Kode
+                            </button>
+                        </div>
+                        <pre id="gas-code-block" class="bg-slate-950/60 border border-white/15 rounded-xl p-4 text-[11px] leading-relaxed text-cyan-100 overflow-x-auto max-h-80">// Tempel kode ini di Google Sheet > Extensions > Apps Script > Code.gs
+// Script ini otomatis membuat 2 tab sheet: Master_Item dan Log_Transaksi
+// Lalu Deploy > New deployment > Web app (Who has access: Anyone)
+
+function setupSheets() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss.getSheetByName('Master_Item')) {
+    var m = ss.insertSheet('Master_Item');
+    m.appendRow(['Kode_SKU', 'Nama_Item', 'Kategori', 'Satuan', 'Stok_Akhir', 'Min_Stok_ROP', 'Harga_Satuan']);
+  }
+  if (!ss.getSheetByName('Log_Transaksi')) {
+    var t = ss.insertSheet('Log_Transaksi');
+    t.appendRow(['ID', 'Tanggal', 'User', 'Tipe', 'Kode_SKU', 'Nama_Item', 'Qty', 'Keterangan', 'Status']);
+  }
+}
+
+function doGet(e) {
+  setupSheets();
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : 'ping';
+  if (action === 'ping') {
+    return jsonResponse({ status: 'ok', message: 'Koneksi HCI Control Stock berhasil!' });
+  }
+  if (action === 'getData') {
+    return jsonResponse({
+      status: 'ok',
+      masterItem: sheetToObjects(ss.getSheetByName('Master_Item')),
+      logTransaksi: sheetToObjects(ss.getSheetByName('Log_Transaksi'))
+    });
+  }
+  return jsonResponse({ status: 'error', message: 'Action tidak dikenal' });
+}
+
+function doPost(e) {
+  setupSheets();
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var data = JSON.parse(e.postData.contents);
+  var txSheet = ss.getSheetByName('Log_Transaksi');
+  if (data.action === 'addTx') {
+    txSheet.appendRow([
+      data.tx.id, data.tx.date, data.tx.user, data.tx.type,
+      data.tx.sku, data.tx.itemName, data.tx.qty, data.tx.note, data.tx.status
+    ]);
+    return jsonResponse({ status: 'ok' });
+  }
+  return jsonResponse({ status: 'ok' });
+}
+
+function sheetToObjects(sheet) {
+  if (!sheet) return [];
+  var values = sheet.getDataRange().getValues();
+  if (values.length < 2) return [];
+  var headers = values[0];
+  return values.slice(1).map(function(row) {
+    var obj = {};
+    headers.forEach(function(h, i) { obj[h] = row[i]; });
+    return obj;
+  });
+}
+
+function jsonResponse(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ======================== QUICK INPUT MODAL ======================== -->
+    <div id="tx-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+        <div class="glass-panel w-full max-w-lg p-5 sm:p-6 fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-base font-bold text-white"><i class="fa-solid fa-plus-circle text-cyan-300 mr-2"></i>Input Transaksi Cepat</h3>
+                <button onclick="closeTxModal()" class="text-slate-300 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="tx-modal-form" class="space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="modalTxType" value="IN" class="peer sr-only" checked>
+                        <div class="glass-pill peer-checked:bg-emerald-500/35 peer-checked:border-emerald-300/60 peer-checked:text-white rounded-xl p-2.5 text-center text-xs font-semibold flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-arrow-down text-emerald-300"></i> Barang Masuk
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="modalTxType" value="OUT" class="peer sr-only">
+                        <div class="glass-pill peer-checked:bg-amber-500/35 peer-checked:border-amber-300/60 peer-checked:text-white rounded-xl p-2.5 text-center text-xs font-semibold flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-arrow-up text-amber-300"></i> Barang Keluar
+                        </div>
+                    </label>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-cyan-100/90 mb-1">Pilih Item / SKU</label>
+                    <select id="modal-tx-sku" required class="glass-input w-full px-3 py-2 text-sm"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-cyan-100/90 mb-1">Jumlah (Qty)</label>
+                        <input id="modal-tx-qty" type="number" min="1" required placeholder="Contoh: 10" class="glass-input w-full px-3 py-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-cyan-100/90 mb-1">Tanggal</label>
+                        <input id="modal-tx-date" type="date" required class="glass-input w-full px-3 py-2 text-sm">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-cyan-100/90 mb-1">Keterangan</label>
+                    <input id="modal-tx-note" type="text" required placeholder="Contoh: Dosing WTP / Restock PO" class="glass-input w-full px-3 py-2 text-sm">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeTxModal()" class="glass-pill px-4 py-2 rounded-xl text-xs font-medium text-slate-200">Batal</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-cyan-500 to-sky-600 hover:from-cyan-400 hover:to-sky-500 border border-cyan-300/40">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // ===================== USERS (1 ADMIN + 8 OPERATORS) =====================
+        const USERS = [
+            { username: 'admin', password: 'admin123', role: 'admin', name: 'Administrator', roleLabel: 'Admin • Full Access' },
+            { username: 'user 1', password: 'user123', role: 'operator', name: 'Didik', roleLabel: 'Operator Utility' },
+            { username: 'user 2', password: 'user123', role: 'operator', name: 'Dana', roleLabel: 'Operator Utility' },
+            { username: 'user 3', password: 'user123', role: 'operator', name: 'Dadang', roleLabel: 'Operator Utility' },
+            { username: 'user 4', password: 'user123', role: 'operator', name: 'Feri', roleLabel: 'Operator Utility' },
+            { username: 'user 5', password: 'user123', role: 'operator', name: 'Lucky', roleLabel: 'Operator Utility' },
+            { username: 'user 6', password: 'user123', role: 'operator', name: 'Faizal', roleLabel: 'Operator Utility' },
+            { username: 'user 7', password: 'user123', role: 'operator', name: 'Andik', roleLabel: 'Operator Utility' },
+            { username: 'user 8', password: 'user123', role: 'operator', name: 'Operator Utility 8', roleLabel: 'Operator Utility' }
+        ];
+
+        // ===================== INITIAL MASTER DATA (17 SKU FROM XLSX) =====================
+        const INITIAL_ITEMS = [
+            { sku: '3120001201', name: 'Pac', category: 'Chemical', unit: 'Kg', stock: 1200, minStock: 1000, price: 10300 },
+            { sku: '3120000248', name: 'Sodium chloride', category: 'Chemical', unit: 'Kg', stock: 10500, minStock: 9500, price: 1650 },
+            { sku: '3120001203', name: 'Anion', category: 'Chemical', unit: 'Kg', stock: 75, minStock: 60, price: 50000 },
+            { sku: '3120001202', name: 'Cation', category: 'Chemical', unit: 'Kg', stock: 70, minStock: 60, price: 63000 },
+            { sku: '3120000264', name: 'Sodium hypo chloride', category: 'Chemical', unit: 'Kg', stock: 850, minStock: 1000, price: 3500 },
+            { sku: '3180000145', name: 'Asc Ameroyal', category: 'Chemical', unit: 'Pail', stock: 4, minStock: 3, price: 2612500 },
+            { sku: '3185000544', name: 'Biospheres', category: 'Chemical', unit: 'Pail', stock: 3, minStock: 2, price: 2500000 },
+            { sku: '3120000259', name: 'Boiler mate', category: 'Chemical', unit: 'Pail', stock: 6, minStock: 7, price: 910000 },
+            { sku: '3185000612', name: 'CT UTY Archem 261', category: 'Chemical', unit: 'Set', stock: 3, minStock: 2, price: 1008000 },
+            { sku: '3185000613', name: 'CT UTY Archem 262', category: 'Chemical', unit: 'Set', stock: 3, minStock: 2, price: 1020000 },
+            { sku: '3185000614', name: 'CT UTY Archem 263', category: 'Chemical', unit: 'Set', stock: 3, minStock: 2, price: 1092000 },
+            { sku: '3170004368', name: 'Cartridge filter 0,5uM', category: 'Filter', unit: 'Pcs', stock: 60, minStock: 75, price: 65000 },
+            { sku: '3170011783', name: 'Cartridge filter 20uM', category: 'Filter', unit: 'Pcs', stock: 90, minStock: 75, price: 62000 },
+            { sku: '3170002982', name: 'Bag filter', category: 'Filter', unit: 'Pcs', stock: 65, minStock: 55, price: 60000 },
+            { sku: '3170004800', name: 'Ro membrane', category: 'Filter', unit: 'Pcs', stock: 12, minStock: 10, price: 9400000 },
+            { sku: '3183000120', name: 'Reagent Free chlorine', category: 'Chemical', unit: 'Pack', stock: 5, minStock: 4, price: 850000 },
+            { sku: '3185000595', name: 'Reagent COD', category: 'Chemical', unit: 'Box', stock: 4, minStock: 5, price: 1200000 }
+        ];
+
+        const MONTHS = ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'];
+        const MONTH_LABELS = ['Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+        const INITIAL_TX = [
+            { id: 'TX-2026-101', date: '2026-07-14', user: 'user 1', type: 'OUT', sku: '3120001201', itemName: 'Pac', qty: 300, note: 'Dosing WTP Line 1', status: 'Approved' },
+            { id: 'TX-2026-102', date: '2026-07-22', user: 'user 2', type: 'OUT', sku: '3170004368', itemName: 'Cartridge filter 0,5uM', qty: 20, note: 'Ganti filter housing A', status: 'Approved' },
+            { id: 'TX-2026-103', date: '2026-08-05', user: 'user 3', type: 'OUT', sku: '3120000248', itemName: 'Sodium chloride', qty: 1500, note: 'Regenerasi softener #1', status: 'Approved' },
+            { id: 'TX-2026-104', date: '2026-08-18', user: 'user 1', type: 'OUT', sku: '3120000264', itemName: 'Sodium hypo chloride', qty: 250, note: 'Dosing klorinasi WTP', status: 'Approved' },
+            { id: 'TX-2026-105', date: '2026-09-09', user: 'user 4', type: 'OUT', sku: '3170011783', itemName: 'Cartridge filter 20uM', qty: 25, note: 'PM Bulanan RO', status: 'Approved' },
+            { id: 'TX-2026-106', date: '2026-09-21', user: 'user 2', type: 'OUT', sku: '3120000259', itemName: 'Boiler mate', qty: 2, note: 'Treatment boiler #2', status: 'Approved' },
+            { id: 'TX-2026-107', date: '2026-10-10', user: 'user 5', type: 'OUT', sku: '3170002982', itemName: 'Bag filter', qty: 15, note: 'Penggantian bag filter', status: 'Approved' },
+            { id: 'TX-2026-108', date: '2026-10-25', user: 'user 1', type: 'OUT', sku: '3120001201', itemName: 'Pac', qty: 400, note: 'Dosing WTP rutin', status: 'Approved' },
+            { id: 'TX-2026-109', date: '2026-11-08', user: 'user 6', type: 'OUT', sku: '3170004368', itemName: 'Cartridge filter 0,5uM', qty: 24, note: 'Penggantian filter RO', status: 'Approved' },
+            { id: 'TX-2026-110', date: '2026-11-19', user: 'user 3', type: 'IN', sku: '3120001201', itemName: 'Pac', qty: 1000, note: 'Restock PO-8821', status: 'Approved' },
+            { id: 'TX-2026-111', date: '2026-11-26', user: 'user 7', type: 'OUT', sku: '3185000612', itemName: 'CT UTY Archem 261', qty: 1, note: 'Treatment Cooling Tower', status: 'Approved' },
+            { id: 'TX-2026-112', date: '2026-12-03', user: 'user 2', type: 'IN', sku: '3120000248', itemName: 'Sodium chloride', qty: 5000, note: 'Restock PO-8910', status: 'Approved' },
+            { id: 'TX-2026-113', date: '2026-12-10', user: 'user 1', type: 'OUT', sku: '3120001201', itemName: 'Pac', qty: 250, note: 'Dosing WTP Line 1', status: 'Pending' },
+            { id: 'TX-2026-114', date: '2026-12-15', user: 'user 4', type: 'OUT', sku: '3170004368', itemName: 'Cartridge filter 0,5uM', qty: 10, note: 'Penggantian mendadak', status: 'Pending' },
+            { id: 'TX-2026-115', date: '2026-12-18', user: 'user 8', type: 'OUT', sku: '3185000595', itemName: 'Reagent COD', qty: 1, note: 'Analisa lab WWTP', status: 'Pending' }
+        ];
+
+        // ===================== STATE MANAGEMENT =====================
+        let currentUser = null;
+        let items = [];
+        let transactions = [];
+        let gsUrl = '';
+        let trendChart = null;
+        let analyticsChart = null;
+
+        function loadData() {
+            items = JSON.parse(localStorage.getItem('hci_items_v2')) || INITIAL_ITEMS;
+            transactions = JSON.parse(localStorage.getItem('hci_tx_v2')) || INITIAL_TX;
+            gsUrl = localStorage.getItem('hci_gs_url') || '';
+            const savedUser = localStorage.getItem('hci_current_user');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+            }
+            updateSyncStatus();
+        }
+
+        function saveData() {
+            localStorage.setItem('hci_items_v2', JSON.stringify(items));
+            localStorage.setItem('hci_tx_v2', JSON.stringify(transactions));
+        }
+
+        function formatRupiah(num) {
+            return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+        }
+
+        function updateSyncStatus() {
+            const syncText = document.getElementById('sync-status-text');
+            const badge = document.getElementById('gs-status-badge');
+            const input = document.getElementById('gs-url-input');
+            if (input) input.value = gsUrl;
+            if (gsUrl) {
+                if (syncText) syncText.textContent = 'Online • Terhubung ke Google Sheets';
+                if (badge) {
+                    badge.textContent = 'Terhubung Google Sheets';
+                    badge.className = 'text-xs px-3 py-1 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-emerald-200 font-medium';
+                }
+            } else {
+                if (syncText) syncText.textContent = 'Online • Synced via Local Storage';
+                if (badge) {
+                    badge.textContent = 'Mode Lokal (LocalStorage)';
+                    badge.className = 'text-xs px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 font-medium';
+                }
+            }
+        }
+
+        // ===================== TOAST NOTIFICATION =====================
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'border-emerald-400/50 bg-emerald-950/80 text-emerald-100',
+                error: 'border-rose-400/50 bg-rose-950/80 text-rose-100',
+                warning: 'border-amber-400/50 bg-amber-950/80 text-amber-100',
+                info: 'border-cyan-400/50 bg-slate-900/85 text-cyan-100'
+            };
+            const icons = {
+                success: 'fa-circle-check text-emerald-400',
+                error: 'fa-circle-xmark text-rose-400',
+                warning: 'fa-triangle-exclamation text-amber-400',
+                info: 'fa-circle-info text-cyan-400'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto glass-panel border ${colors[type]} px-4 py-3 text-xs font-medium flex items-center gap-2.5 fade-in`;
+            el.innerHTML = `<i class="fa-solid ${icons[type]} text-sm"></i><span>${msg}</span>`;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 3500);
+        }
+
+        // ===================== LOGIN / LOGOUT =====================
+        document.getElementById('toggle-pwd').addEventListener('click', () => {
+            const pwd = document.getElementById('login-password');
+            pwd.type = pwd.type === 'password' ? 'text' : 'password';
+        });
+
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const u = document.getElementById('login-username').value.trim().toLowerCase();
+            const p = document.getElementById('login-password').value;
+            const found = USERS.find(x => x.username === u && x.password === p);
+            const errBox = document.getElementById('login-error');
+            if (!found) {
+                errBox.classList.remove('hidden');
+                return;
+            }
+            errBox.classList.add('hidden');
+            currentUser = found;
+            localStorage.setItem('hci_current_user', JSON.stringify(found));
+            enterApp();
+            showToast(`Selamat datang, ${found.name}!`, 'success');
+        });
+
+        function logout() {
+            currentUser = null;
+            localStorage.removeItem('hci_current_user');
+            document.getElementById('app-view').classList.add('hidden');
+            document.getElementById('login-view').classList.remove('hidden');
+            document.getElementById('login-password').value = '';
+        }
+
+        function enterApp() {
+            document.getElementById('login-view').classList.add('hidden');
+            document.getElementById('app-view').classList.remove('hidden');
+
+            document.getElementById('user-display-name').textContent = currentUser.name;
+            document.getElementById('user-display-role').textContent = currentUser.roleLabel;
+            document.getElementById('user-avatar').textContent = currentUser.name[0].toUpperCase();
+            document.getElementById('info-active-user').textContent = `${currentUser.name} (${currentUser.username})`;
+
+            // Role-based menu visibility
+            document.querySelectorAll('[data-role="admin"]').forEach(el => {
+                if (currentUser.role === 'admin') {
+                    el.classList.remove('hidden');
+                } else {
+                    el.classList.add('hidden');
+                }
+            });
+
+            populateSkuDropdowns();
+            setTodayDateInputs();
+            navigate('dashboard');
+            refreshAll();
+        }
+
+        function setTodayDateInputs() {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('tx-date').value = today;
+            document.getElementById('modal-tx-date').value = today;
+        }
+
+        // ===================== NAVIGATION =====================
+        const TAB_TITLES = {
+            dashboard: 'Dashboard',
+            input: 'Input Barang Masuk / Keluar',
+            stock: 'Stok Online',
+            logs: 'Log Transaksi & Approval',
+            analytics: 'Analitik Perbandingan Bulanan',
+            settings: 'Pengaturan Google Sheets'
+        };
+
+        function navigate(tab) {
+            if (['logs', 'analytics', 'settings'].includes(tab) && currentUser?.role !== 'admin') {
+                showToast('Akses terbatas khusus Admin.', 'warning');
+                return;
+            }
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tab}`).classList.remove('hidden');
+            document.getElementById('page-title').textContent = TAB_TITLES[tab] || 'Dashboard';
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tab === tab);
+            });
+            toggleMobileSidebar(false);
+
+            if (tab === 'dashboard') renderDashboardChart();
+            if (tab === 'analytics') renderAnalytics();
+        }
+
+        function toggleMobileSidebar(show) {
+            const sb = document.getElementById('sidebar');
+            const bd = document.getElementById('sidebar-backdrop');
+            if (show) {
+                sb.classList.remove('-translate-x-[115%]');
+                bd.classList.remove('hidden');
+            } else {
+                sb.classList.add('-translate-x-[115%]');
+                bd.classList.add('hidden');
+            }
+        }
+
+        // ===================== DROPDOWNS & SEARCH =====================
+        function populateSkuDropdowns() {
+            const opts = items.map(it =>
+                `<option value="${it.sku}">${it.sku} — ${it.name} (Stok: ${it.stock} ${it.unit})</option>`
+            ).join('');
+            document.getElementById('tx-sku').innerHTML = opts;
+            document.getElementById('modal-tx-sku').innerHTML = opts;
+
+            const filterOpts = `<option value="">Semua SKU</option>` + items.map(it =>
+                `<option value="${it.sku}">${it.sku} — ${it.name}</option>`
+            ).join('');
+            document.getElementById('filter-sku').innerHTML = filterOpts;
+
+            const analOpts = `<option value="ALL">Semua Item (Total Gabungan)</option>` + items.map(it =>
+                `<option value="${it.sku}">${it.sku} — ${it.name}</option>`
+            ).join('');
+            document.getElementById('analytics-sku-select').innerHTML = analOpts;
+
+            updateSelectedItemPreview();
+        }
+
+        function updateSelectedItemPreview() {
+            const sku = document.getElementById('tx-sku').value;
+            const it = items.find(x => x.sku === sku);
+            const box = document.getElementById('selected-item-preview');
+            if (!it) return;
+            const status = getStockStatus(it);
+            box.innerHTML = `
+                <div class="flex items-center justify-between">
+                    <span class="font-mono text-xs text-cyan-300 font-semibold">${it.sku}</span>
+                    ${statusBadge(status)}
+                </div>
+                <div class="text-base font-bold text-white">${it.name}</div>
+                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-white/10 text-xs">
+                    <div><span class="text-slate-300/70">Stok Saat Ini:</span> <div class="text-lg font-bold text-white">${it.stock} <span class="text-xs font-normal text-slate-300">${it.unit}</span></div></div>
+                    <div><span class="text-slate-300/70">Batas Minimum:</span> <div class="text-lg font-bold text-amber-200">${it.minStock} <span class="text-xs font-normal text-slate-300">${it.unit}</span></div></div>
+                </div>
+            `;
+        }
+        document.getElementById('tx-sku').addEventListener('change', updateSelectedItemPreview);
+
+        document.getElementById('global-search').addEventListener('input', () => {
+            renderStockTable();
+            if (currentUser?.role === 'admin') renderLogsTable();
+        });
+
+        // ===================== HELPERS =====================
+        function getUserDisplayName(username) {
+            const found = USERS.find(u => u.username === username);
+            if (found) return `${found.name} (${found.username})`;
+            return username;
+        }
+
+        function getStockStatus(it) {
+            if (it.stock <= 0) return 'Habis';
+            if (it.stock <= it.minStock) return 'Reorder';
+            return 'Aman';
+        }
+
+        function statusBadge(s) {
+            const map = {
+                'Aman': 'bg-emerald-400/20 text-emerald-300 border-emerald-400/35',
+                'Reorder': 'bg-amber-400/20 text-amber-300 border-amber-400/35',
+                'Habis': 'bg-rose-400/20 text-rose-300 border-rose-400/35',
+                'Approved': 'bg-emerald-400/20 text-emerald-300 border-emerald-400/35',
+                'Pending': 'bg-amber-400/20 text-amber-300 border-amber-400/35',
+                'Rejected': 'bg-rose-400/20 text-rose-300 border-rose-400/35'
+            };
+            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${map[s] || ''}">${s}</span>`;
+        }
+
+        function refreshAll() {
+            populateSkuDropdowns();
+            renderKPIs();
+            renderRecentTx();
+            renderAlerts();
+            renderStockTable();
+            renderNotifications();
+            renderDashboardChart();
+            if (currentUser?.role === 'admin') {
+                renderLogsTable();
+                renderAnalytics();
+            }
+        }
+
+        // ===================== DASHBOARD RENDER =====================
+        function renderKPIs() {
+            const safeStock = items.filter(it => it.stock > it.minStock).length;
+            const lowStock = items.filter(it => it.stock <= it.minStock).length;
+            const pending = transactions.filter(t => t.status === 'Pending').length;
+            const totalValue = items.reduce((sum, it) => sum + (Number(it.stock) * Number(it.price || 0)), 0);
+
+            document.getElementById('kpi-total-sku').textContent = items.length;
+            document.getElementById('kpi-safe-stock').textContent = safeStock;
+            document.getElementById('kpi-low-stock').textContent = lowStock;
+            document.getElementById('kpi-pending').textContent = pending;
+            document.getElementById('kpi-total-value').textContent = formatRupiah(totalValue);
+
+            const sbBadge = document.getElementById('sidebar-pending-badge');
+            if (pending > 0 && currentUser?.role === 'admin') {
+                sbBadge.textContent = pending;
+                sbBadge.classList.remove('hidden');
+            } else {
+                sbBadge.classList.add('hidden');
+            }
+        }
+
+        function renderRecentTx() {
+            const body = document.getElementById('recent-tx-body');
+            const recent = [...transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+            body.innerHTML = recent.map(t => `
+                <tr class="hover:bg-white/5 transition">
+                    <td class="py-2.5 pr-3 font-mono text-[11px] text-cyan-200">${t.id}</td>
+                    <td class="py-2.5 pr-3 font-medium text-white">${t.itemName}</td>
+                    <td class="py-2.5 pr-3">${t.type === 'IN' ? '<span class="text-emerald-300 font-semibold">Masuk</span>' : '<span class="text-amber-300 font-semibold">Keluar</span>'}</td>
+                    <td class="py-2.5 pr-3 text-right font-semibold text-white">${t.qty}</td>
+                    <td class="py-2.5 pr-3">${statusBadge(t.status)}</td>
+                    <td class="py-2.5 text-right text-slate-300/80">${t.date}</td>
+                </tr>
+            `).join('');
+        }
+
+        function renderAlerts() {
+            const grid = document.getElementById('inventory-alerts-grid');
+            const lowItems = items.filter(it => it.stock <= it.minStock).slice(0, 2);
+            const pendingCount = transactions.filter(t => t.status === 'Pending').length;
+            let html = lowItems.map(it => `
+                <div class="glass-card p-3.5 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-9 h-9 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-white truncate">Stok menipis: ${it.name}</div>
+                            <div class="text-[11px] text-amber-200/80">Sisa ${it.stock} ${it.unit} (Min: ${it.minStock})</div>
+                        </div>
+                    </div>
+                    <button onclick="openTxModal('${it.sku}', 'IN')" class="glass-pill px-2.5 py-1 rounded-lg text-[11px] font-medium text-cyan-200 shrink-0">Restock</button>
+                </div>
+            `).join('');
+
+            html += `
+                <div class="glass-card p-3.5 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-9 h-9 rounded-xl bg-sky-400/20 text-sky-300 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-clipboard-list"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-white truncate">${pendingCount} Transaksi Keluar Pending</div>
+                            <div class="text-[11px] text-sky-200/80">Menunggu persetujuan Admin</div>
+                        </div>
+                    </div>
+                    ${currentUser?.role === 'admin' ? `<button onclick="navigate('logs')" class="glass-pill px-2.5 py-1 rounded-lg text-[11px] font-medium text-cyan-200 shrink-0">Review</button>` : ''}
+                </div>
+            `;
+            grid.innerHTML = html;
+        }
+
+        function renderNotifications() {
+            const low = items.filter(it => it.stock <= it.minStock);
+            const pending = transactions.filter(t => t.status === 'Pending');
+            const total = low.length + pending.length;
+            const badge = document.getElementById('notif-badge');
+            badge.textContent = total;
+            badge.classList.toggle('hidden', total === 0);
+            document.getElementById('notif-count-label').textContent = `${total} aktif`;
+
+            const list = document.getElementById('notif-list');
+            const parts = [
+                ...pending.slice(0, 3).map(t => `<div class="p-2 rounded-lg bg-sky-500/15 border border-sky-400/25"><div class="font-semibold text-sky-200">Pending Approval: ${t.sku}</div><div class="text-slate-300">${getUserDisplayName(t.user)} meminta ${t.qty} ${t.itemName}</div></div>`),
+                ...low.slice(0, 3).map(it => `<div class="p-2 rounded-lg bg-amber-500/15 border border-amber-400/25"><div class="font-semibold text-amber-200">Stok Menipis: ${it.sku}</div><div class="text-slate-300">${it.name} tersisa ${it.stock} ${it.unit}</div></div>`)
+            ];
+            list.innerHTML = parts.length ? parts.join('') : '<div class="text-slate-400 text-center py-3">Semua stok dalam kondisi aman.</div>';
+        }
+
+        function toggleNotifDropdown() {
+            document.getElementById('notif-dropdown').classList.toggle('hidden');
+        }
+
+        function renderDashboardChart() {
+            const ctx = document.getElementById('dashboardTrendChart');
+            if (!ctx) return;
+            const outPerMonth = MONTHS.map(m =>
+                transactions.filter(t => t.date.startsWith(m) && t.type === 'OUT' && t.status !== 'Rejected')
+                    .reduce((s, t) => s + Number(t.qty), 0)
+            );
+            const inPerMonth = MONTHS.map(m =>
+                transactions.filter(t => t.date.startsWith(m) && t.type === 'IN' && t.status !== 'Rejected')
+                    .reduce((s, t) => s + Number(t.qty), 0)
+            );
+
+            if (trendChart) trendChart.destroy();
+            trendChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: MONTH_LABELS,
+                    datasets: [
+                        {
+                            label: 'Barang Masuk',
+                            data: inPerMonth,
+                            borderColor: '#22d3ee',
+                            backgroundColor: 'rgba(34, 211, 238, 0.18)',
+                            borderWidth: 2.5,
+                            tension: 0.4,
+                            fill: true,
+                            pointBackgroundColor: '#22d3ee',
+                            pointRadius: 4
+                        },
+                        {
+                            label: 'Barang Keluar',
+                            data: outPerMonth,
+                            borderColor: '#fbbf24',
+                            backgroundColor: 'rgba(251, 191, 36, 0.12)',
+                            borderWidth: 2.5,
+                            tension: 0.4,
+                            fill: true,
+                            pointBackgroundColor: '#fbbf24',
+                            pointRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: '#e2e8f0', font: { size: 11 } } }
+                    },
+                    scales: {
+                        x: { ticks: { color: '#cbd5e1' }, grid: { color: 'rgba(255,255,255,0.06)' } },
+                        y: { ticks: { color: '#cbd5e1' }, grid: { color: 'rgba(255,255,255,0.08)' }, beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        // ===================== STOCK TABLE =====================
+        function renderStockTable() {
+            const cat = document.getElementById('stock-filter-cat').value;
+            const q = document.getElementById('global-search').value.trim().toLowerCase();
+            const filtered = items.filter(it => {
+                if (cat && it.category !== cat) return false;
+                if (q && !it.sku.toLowerCase().includes(q) && !it.name.toLowerCase().includes(q)) return false;
+                return true;
+            });
+            document.getElementById('stock-table-body').innerHTML = filtered.map(it => `
+                <tr class="hover:bg-white/5 transition">
+                    <td class="py-3 pr-3 font-mono text-xs text-cyan-300 font-semibold">${it.sku}</td>
+                    <td class="py-3 pr-3 font-medium text-white">${it.name}</td>
+                    <td class="py-3 pr-3 text-slate-300">${it.category}</td>
+                    <td class="py-3 pr-3 text-slate-300">${it.unit}</td>
+                    <td class="py-3 pr-3 text-right font-bold text-white">${it.stock.toLocaleString('id-ID')}</td>
+                    <td class="py-3 pr-3 text-right text-slate-300">${it.minStock.toLocaleString('id-ID')}</td>
+                    <td class="py-3 pr-3 text-right font-medium text-teal-200 whitespace-nowrap">${formatRupiah(it.stock * (it.price || 0))}</td>
+                    <td class="py-3 text-center">${statusBadge(getStockStatus(it))}</td>
+                </tr>
+            `).join('') || '<tr><td colspan="8" class="text-center py-6 text-slate-400">Tidak ada item ditemukan.</td></tr>';
+        }
+
+        // ===================== SUBMIT TRANSACTION =====================
+        function processNewTransaction(type, sku, qty, date, note) {
+            const item = items.find(i => i.sku === sku);
+            if (!item) return;
+            qty = Number(qty);
+            if (qty <= 0) return;
+
+            if (type === 'OUT' && qty > item.stock) {
+                showToast(`Stok tidak mencukupi! Sisa ${item.stock} ${item.unit}.`, 'error');
+                return false;
+            }
+
+            const status = (type === 'IN' || currentUser.role === 'admin') ? 'Approved' : 'Pending';
+            const newId = `TX-2026-${100 + transactions.length + 1}`;
+            const tx = {
+                id: newId,
+                date,
+                user: currentUser.username,
+                type,
+                sku: item.sku,
+                itemName: item.name,
+                qty,
+                note,
+                status
+            };
+
+            transactions.unshift(tx);
+            if (status === 'Approved') {
+                item.stock = type === 'IN' ? item.stock + qty : Math.max(0, item.stock - qty);
+            }
+
+            saveData();
+            refreshAll();
+
+            if (gsUrl) {
+                fetch(gsUrl, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ action: 'addTx', tx }) }).catch(() => {});
+            }
+
+            showToast(
+                status === 'Pending'
+                    ? `Transaksi ${newId} tercatat (Menunggu Approval Admin).`
+                    : `Transaksi ${newId} berhasil disimpan & stok diperbarui!`,
+                'success'
+            );
+            return true;
+        }
+
+        document.getElementById('tx-page-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const type = document.querySelector('input[name="txType"]:checked').value;
+            const sku = document.getElementById('tx-sku').value;
+            const qty = document.getElementById('tx-qty').value;
+            const date = document.getElementById('tx-date').value;
+            const note = document.getElementById('tx-note').value.trim();
+            if (processNewTransaction(type, sku, qty, date, note)) {
+                e.target.reset();
+                setTodayDateInputs();
+                updateSelectedItemPreview();
+            }
+        });
+
+        function openTxModal(preSku = '', preType = 'IN') {
+            document.getElementById('tx-modal').classList.remove('hidden');
+            if (preSku) document.getElementById('modal-tx-sku').value = preSku;
+            document.querySelector(`input[name="modalTxType"][value="${preType}"]`).checked = true;
+        }
+        function closeTxModal() {
+            document.getElementById('tx-modal').classList.add('hidden');
+        }
+        document.getElementById('tx-modal-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const type = document.querySelector('input[name="modalTxType"]:checked').value;
+            const sku = document.getElementById('modal-tx-sku').value;
+            const qty = document.getElementById('modal-tx-qty').value;
+            const date = document.getElementById('modal-tx-date').value;
+            const note = document.getElementById('modal-tx-note').value.trim();
+            if (processNewTransaction(type, sku, qty, date, note)) {
+                e.target.reset();
+                setTodayDateInputs();
+                closeTxModal();
+            }
+        });
+
+        // ===================== LOGS & APPROVAL (ADMIN) =====================
+        function getFilteredLogs() {
+            const start = document.getElementById('filter-date-start').value;
+            const end = document.getElementById('filter-date-end').value;
+            const sku = document.getElementById('filter-sku').value;
+            const type = document.getElementById('filter-type').value;
+            const status = document.getElementById('filter-status').value;
+            const q = document.getElementById('global-search').value.trim().toLowerCase();
+
+            return transactions.filter(t => {
+                if (start && t.date < start) return false;
+                if (end && t.date > end) return false;
+                if (sku && t.sku !== sku) return false;
+                if (type && t.type !== type) return false;
+                if (status && t.status !== status) return false;
+                if (q && !t.sku.toLowerCase().includes(q) && !t.itemName.toLowerCase().includes(q) && !t.id.toLowerCase().includes(q)) return false;
+                return true;
+            }).sort((a, b) => b.date.localeCompare(a.date));
+        }
+
+        function renderLogsTable() {
+            const rows = getFilteredLogs();
+            const body = document.getElementById('logs-table-body');
+            body.innerHTML = rows.map(t => `
+                <tr class="hover:bg-white/5 transition">
+                    <td class="py-2.5 pr-3 font-mono text-[11px] text-cyan-200">${t.id}</td>
+                    <td class="py-2.5 pr-3 text-slate-300 whitespace-nowrap">${t.date}</td>
+                    <td class="py-2.5 pr-3 text-slate-200 whitespace-nowrap">${getUserDisplayName(t.user)}</td>
+                    <td class="py-2.5 pr-3">${t.type === 'IN' ? '<span class="text-emerald-300 font-semibold">Masuk</span>' : '<span class="text-amber-300 font-semibold">Keluar</span>'}</td>
+                    <td class="py-2.5 pr-3 font-mono text-cyan-300">${t.sku}</td>
+                    <td class="py-2.5 pr-3 text-white font-medium">${t.itemName}</td>
+                    <td class="py-2.5 pr-3 text-right font-bold text-white">${t.qty}</td>
+                    <td class="py-2.5 pr-3 text-slate-300 max-w-[180px] truncate" title="${t.note}">${t.note}</td>
+                    <td class="py-2.5 pr-3 text-center">${statusBadge(t.status)}</td>
+                    <td class="py-2.5 text-center whitespace-nowrap">
+                        ${t.type === 'OUT' && t.status === 'Pending' ? `
+                            <button onclick="approveTx('${t.id}', true)" title="Setujui" class="px-2 py-1 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/45 border border-emerald-400/40 text-emerald-200 mr-1"><i class="fa-solid fa-check"></i></button>
+                            <button onclick="approveTx('${t.id}', false)" title="Tolak" class="px-2 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/45 border border-rose-400/40 text-rose-200"><i class="fa-solid fa-xmark"></i></button>
+                        ` : '<span class="text-slate-400 text-[11px]">—</span>'}
+                    </td>
+                </tr>
+            `).join('') || '<tr><td colspan="10" class="text-center py-6 text-slate-400">Tidak ada transaksi sesuai filter.</td></tr>';
+        }
+
+        function approveTx(id, isApprove) {
+            const tx = transactions.find(t => t.id === id);
+            if (!tx || tx.status !== 'Pending') return;
+            const item = items.find(i => i.sku === tx.sku);
+            if (isApprove) {
+                if (item && tx.qty > item.stock) {
+                    showToast(`Gagal approve: stok ${item.name} hanya tersisa ${item.stock}.`, 'error');
+                    return;
+                }
+                tx.status = 'Approved';
+                if (item) item.stock = Math.max(0, item.stock - tx.qty);
+                showToast(`Transaksi ${id} disetujui! Stok terpotong.`, 'success');
+            } else {
+                tx.status = 'Rejected';
+                showToast(`Transaksi ${id} ditolak.`, 'warning');
+            }
+            saveData();
+            refreshAll();
+        }
+
+        function resetLogFilters() {
+            document.getElementById('filter-date-start').value = '';
+            document.getElementById('filter-date-end').value = '';
+            document.getElementById('filter-sku').value = '';
+            document.getElementById('filter-type').value = '';
+            document.getElementById('filter-status').value = '';
+            renderLogsTable();
+        }
+
+        function exportLogsCSV() {
+            const rows = getFilteredLogs();
+            const header = ['ID', 'Tanggal', 'User', 'Tipe', 'SKU', 'Nama Barang', 'Qty', 'Keterangan', 'Status'];
+            const csv = [header.join(','), ...rows.map(r => [r.id, r.date, `"${getUserDisplayName(r.user)}"`, r.type, r.sku, `"${r.itemName}"`, r.qty, `"${r.note}"`, r.status].join(','))].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `HCI-Control-Stock-Audit-${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('File CSV audit berhasil diunduh.', 'success');
+        }
+
+        // ===================== ANALYTICS (ADMIN) =====================
+        function renderAnalytics() {
+            const selectedSku = document.getElementById('analytics-sku-select').value || 'ALL';
+            const monthlyData = MONTHS.map(m =>
+                transactions
+                    .filter(t => t.date.startsWith(m) && t.type === 'OUT' && t.status !== 'Rejected' && (selectedSku === 'ALL' || t.sku === selectedSku))
+                    .reduce((s, t) => s + Number(t.qty), 0)
+            );
+
+            const ctx = document.getElementById('analyticsBarChart');
+            if (analyticsChart) analyticsChart.destroy();
+            analyticsChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: MONTH_LABELS.map(m => `${m} 2026`),
+                    datasets: [{
+                        label: selectedSku === 'ALL' ? 'Total Barang Keluar (Semua SKU)' : `Barang Keluar (${selectedSku})`,
+                        data: monthlyData,
+                        backgroundColor: 'rgba(34, 211, 238, 0.55)',
+                        borderColor: '#22d3ee',
+                        borderWidth: 1.5,
+                        borderRadius: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: '#e2e8f0' } } },
+                    scales: {
+                        x: { ticks: { color: '#cbd5e1' }, grid: { display: false } },
+                        y: { ticks: { color: '#cbd5e1' }, grid: { color: 'rgba(255,255,255,0.08)' }, beginAtZero: true }
+                    }
+                }
+            });
+
+            // Summary Table
+            const body = document.getElementById('analytics-table-body');
+            body.innerHTML = items.map(it => {
+                const counts = MONTHS.map(m =>
+                    transactions.filter(t => t.date.startsWith(m) && t.type === 'OUT' && t.status !== 'Rejected' && t.sku === it.sku)
+                        .reduce((s, t) => s + Number(t.qty), 0)
+                );
+                const total = counts.reduce((a, b) => a + b, 0);
+                const nov = counts[4], des = counts[5];
+                let trend = '<span class="text-slate-400">0%</span>';
+                if (nov === 0 && des > 0) trend = '<span class="text-amber-300">+100% ↑</span>';
+                else if (nov > 0) {
+                    const pct = Math.round(((des - nov) / nov) * 100);
+                    trend = pct > 0 ? `<span class="text-amber-300">+${pct}% ↑</span>` : pct < 0 ? `<span class="text-emerald-300">${pct}% ↓</span>` : '<span class="text-slate-300">0%</span>';
+                }
+                return `
+                    <tr class="hover:bg-white/5 transition">
+                        <td class="py-2.5 pr-3 font-mono text-cyan-300">${it.sku}</td>
+                        <td class="py-2.5 pr-3 text-white font-medium">${it.name}</td>
+                        ${counts.map(c => `<td class="py-2.5 px-2 text-right text-slate-200">${c}</td>`).join('')}
+                        <td class="py-2.5 px-2 text-right font-bold text-white">${total}</td>
+                        <td class="py-2.5 pl-2 text-right font-semibold">${trend}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // ===================== GOOGLE SHEETS SETTINGS =====================
+        async function saveAndTestGSUrl() {
+            const url = document.getElementById('gs-url-input').value.trim();
+            gsUrl = url;
+            localStorage.setItem('hci_gs_url', url);
+            updateSyncStatus();
+            if (!url) {
+                showToast('URL dikosongkan. Kembali ke Mode Lokal.', 'info');
+                return;
+            }
+            try {
+                const res = await fetch(`${url}?action=ping`);
+                const data = await res.json();
+                showToast(data.message || 'Koneksi ke Google Sheets berhasil!', 'success');
+            } catch (e) {
+                showToast('URL disimpan. (Pastikan Web App sudah di-deploy dengan akses Anyone).', 'warning');
+            }
+        }
+
+        function copyGasCode() {
+            const text = document.getElementById('gas-code-block').innerText;
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+            showToast('Kode Code.gs berhasil disalin ke clipboard!', 'success');
+        }
+
+        // Close notif dropdown when clicking outside
+        document.addEventListener('click', (e) => {
+            const dd = document.getElementById('notif-dropdown');
+            const btn = document.getElementById('notif-btn');
+            if (!dd.contains(e.target) && !btn.contains(e.target)) {
+                dd.classList.add('hidden');
+            }
+        });
+
+        // Init App
+        window.onload = function () {
+            loadData();
+            if (currentUser) {
+                enterApp();
+            }
+        };
+    </script>
+</body>
+</html>
