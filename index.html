@@ -288,7 +288,7 @@
                     <div>
                         <h2 id="page-title" class="text-lg sm:text-xl font-bold text-white tracking-tight leading-tight">Dashboard</h2>
                         <div class="flex items-center gap-1.5 text-[11px] sm:text-xs text-cyan-200/80 mt-0.5">
-                            <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block animate-pulse"></span>
+                            <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-400 inline-block animate-pulse"></span>
                             <span id="sync-status-text">Online • Synced via Local Storage</span>
                         </div>
                     </div>
@@ -299,6 +299,11 @@
                         <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-300/70 text-xs"></i>
                         <input id="global-search" type="text" placeholder="Cari SKU / nama barang..." class="glass-input w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-full">
                     </div>
+                    <!-- Auto-Sync / Manual Sync Button -->
+                    <button id="manual-sync-btn" onclick="syncFromGoogleSheets(true)" title="Sinkronisasi Sekarang" class="glass-pill h-10 px-3 rounded-full flex items-center gap-1.5 text-cyan-200 hover:text-white text-xs font-medium shrink-0">
+                        <i id="manual-sync-icon" class="fa-solid fa-rotate text-sm"></i>
+                        <span class="hidden sm:inline">Sync</span>
+                    </button>
                     <!-- Notification Bell -->
                     <div class="relative">
                         <button id="notif-btn" onclick="toggleNotifDropdown()" class="glass-pill w-10 h-10 rounded-full flex items-center justify-center text-white relative">
@@ -872,9 +877,9 @@ function jsonResponse(obj) {
             const input = document.getElementById('gs-url-input');
             if (input) input.value = gsUrl;
             if (gsUrl) {
-                if (syncText) syncText.textContent = 'Online • Terhubung ke Google Sheets';
+                if (syncText) syncText.textContent = 'Online • Auto-Sync Google Sheets (6 dtk)';
                 if (badge) {
-                    badge.textContent = 'Terhubung Google Sheets';
+                    badge.textContent = 'Auto-Sync Aktif (6 dtk)';
                     badge.className = 'text-xs px-3 py-1 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-emerald-200 font-medium';
                 }
             } else {
@@ -883,6 +888,66 @@ function jsonResponse(obj) {
                     badge.textContent = 'Mode Lokal (LocalStorage)';
                     badge.className = 'text-xs px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 font-medium';
                 }
+            }
+        }
+
+        let autoSyncTimer = null;
+
+        function startAutoSync() {
+            if (autoSyncTimer) clearInterval(autoSyncTimer);
+            autoSyncTimer = setInterval(() => {
+                if (gsUrl && currentUser) {
+                    syncFromGoogleSheets(false);
+                }
+            }, 6000);
+        }
+
+        async function syncFromGoogleSheets(isManual = false) {
+            if (!gsUrl) {
+                if (isManual) showToast('URL Google Sheets belum diatur oleh Admin.', 'warning');
+                return;
+            }
+            const icon = document.getElementById('manual-sync-icon');
+            const syncText = document.getElementById('sync-status-text');
+            if (icon) icon.classList.add('fa-spin');
+            try {
+                const res = await fetch(`${gsUrl}?action=getData&t=${Date.now()}`);
+                const data = await res.json();
+                if (data.status === 'ok') {
+                    if (Array.isArray(data.masterItem) && data.masterItem.length > 0) {
+                        items = data.masterItem.map(m => ({
+                            sku: String(m.Kode_SKU),
+                            name: m.Nama_Item,
+                            category: m.Kategori,
+                            unit: m.Satuan,
+                            stock: Number(m.Stok_Akhir),
+                            minStock: Number(m.Min_Stok_ROP),
+                            price: Number(m.Harga_Satuan || 0)
+                        }));
+                    }
+                    if (Array.isArray(data.logTransaksi) && data.logTransaksi.length > 0) {
+                        transactions = data.logTransaksi.map(t => ({
+                            id: t.ID,
+                            date: String(t.Tanggal).slice(0, 10),
+                            user: t.User,
+                            type: t.Tipe,
+                            sku: String(t.Kode_SKU),
+                            itemName: t.Nama_Item,
+                            qty: Number(t.Qty),
+                            note: t.Keterangan,
+                            status: t.Status
+                        })).reverse();
+                    }
+                    saveData();
+                    refreshAll();
+                    const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                    if (syncText) syncText.textContent = `Auto-Sync • Terakhir ${now}`;
+                    if (isManual) showToast('Data berhasil disinkronisasi dari Google Sheets!', 'success');
+                }
+            } catch (e) {
+                if (isManual) showToast('Gagal sync dari Google Sheets. Cek URL Web App.', 'error');
+            } finally {
+                if (icon) icon.classList.remove('fa-spin');
             }
         }
 
@@ -961,6 +1026,8 @@ function jsonResponse(obj) {
             setTodayDateInputs();
             navigate('dashboard');
             refreshAll();
+            startAutoSync();
+            if (gsUrl) syncFromGoogleSheets(false);
         }
 
         function setTodayDateInputs() {
@@ -1305,12 +1372,11 @@ function jsonResponse(obj) {
                 fetch(gsUrl, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ action: 'addTx', tx }) }).catch(() => {});
             }
 
-            showToast(
-                status === 'Pending'
-                    ? `Transaksi ${newId} tercatat (Menunggu Approval Admin).`
-                    : `Transaksi ${newId} berhasil disimpan & stok diperbarui!`,
-                'success'
-            );
+            if (status === 'Pending') {
+                showToast(`Transaksi ${newId} dikirim (Status: Pending Approval Admin).`, 'warning');
+            } else {
+                showToast(`Transaksi ${newId} berhasil disimpan!`, 'success');
+            }
             return true;
         }
 
@@ -1328,14 +1394,6 @@ function jsonResponse(obj) {
             }
         });
 
-        function openTxModal(preSku = '', preType = 'IN') {
-            document.getElementById('tx-modal').classList.remove('hidden');
-            if (preSku) document.getElementById('modal-tx-sku').value = preSku;
-            document.querySelector(`input[name="modalTxType"][value="${preType}"]`).checked = true;
-        }
-        function closeTxModal() {
-            document.getElementById('tx-modal').classList.add('hidden');
-        }
         document.getElementById('tx-modal-form').addEventListener('submit', (e) => {
             e.preventDefault();
             const type = document.querySelector('input[name="modalTxType"]:checked').value;
@@ -1344,14 +1402,25 @@ function jsonResponse(obj) {
             const date = document.getElementById('modal-tx-date').value;
             const note = document.getElementById('modal-tx-note').value.trim();
             if (processNewTransaction(type, sku, qty, date, note)) {
+                closeTxModal();
                 e.target.reset();
                 setTodayDateInputs();
-                closeTxModal();
             }
         });
 
-        // ===================== LOGS & APPROVAL (ADMIN) =====================
-        function getFilteredLogs() {
+        function openTxModal(sku = '', type = 'IN') {
+            if (sku) document.getElementById('modal-tx-sku').value = sku;
+            const radio = document.querySelector(`input[name="modalTxType"][value="${type}"]`);
+            if (radio) radio.checked = true;
+            document.getElementById('tx-modal').classList.remove('hidden');
+        }
+
+        function closeTxModal() {
+            document.getElementById('tx-modal').classList.add('hidden');
+        }
+
+        // ===================== LOG & APPROVAL (ADMIN) =====================
+        function renderLogsTable() {
             const start = document.getElementById('filter-date-start').value;
             const end = document.getElementById('filter-date-end').value;
             const sku = document.getElementById('filter-sku').value;
@@ -1359,7 +1428,7 @@ function jsonResponse(obj) {
             const status = document.getElementById('filter-status').value;
             const q = document.getElementById('global-search').value.trim().toLowerCase();
 
-            return transactions.filter(t => {
+            const filtered = transactions.filter(t => {
                 if (start && t.date < start) return false;
                 if (end && t.date > end) return false;
                 if (sku && t.sku !== sku) return false;
@@ -1367,51 +1436,27 @@ function jsonResponse(obj) {
                 if (status && t.status !== status) return false;
                 if (q && !t.sku.toLowerCase().includes(q) && !t.itemName.toLowerCase().includes(q) && !t.id.toLowerCase().includes(q)) return false;
                 return true;
-            }).sort((a, b) => b.date.localeCompare(a.date));
-        }
+            });
 
-        function renderLogsTable() {
-            const rows = getFilteredLogs();
-            const body = document.getElementById('logs-table-body');
-            body.innerHTML = rows.map(t => `
+            document.getElementById('logs-table-body').innerHTML = filtered.map(t => `
                 <tr class="hover:bg-white/5 transition">
                     <td class="py-2.5 pr-3 font-mono text-[11px] text-cyan-200">${t.id}</td>
                     <td class="py-2.5 pr-3 text-slate-300 whitespace-nowrap">${t.date}</td>
                     <td class="py-2.5 pr-3 text-slate-200 whitespace-nowrap">${getUserDisplayName(t.user)}</td>
                     <td class="py-2.5 pr-3">${t.type === 'IN' ? '<span class="text-emerald-300 font-semibold">Masuk</span>' : '<span class="text-amber-300 font-semibold">Keluar</span>'}</td>
                     <td class="py-2.5 pr-3 font-mono text-cyan-300">${t.sku}</td>
-                    <td class="py-2.5 pr-3 text-white font-medium">${t.itemName}</td>
+                    <td class="py-2.5 pr-3 font-medium text-white">${t.itemName}</td>
                     <td class="py-2.5 pr-3 text-right font-bold text-white">${t.qty}</td>
                     <td class="py-2.5 pr-3 text-slate-300 max-w-[180px] truncate" title="${t.note}">${t.note}</td>
                     <td class="py-2.5 pr-3 text-center">${statusBadge(t.status)}</td>
                     <td class="py-2.5 text-center whitespace-nowrap">
-                        ${t.type === 'OUT' && t.status === 'Pending' ? `
-                            <button onclick="approveTx('${t.id}', true)" title="Setujui" class="px-2 py-1 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/45 border border-emerald-400/40 text-emerald-200 mr-1"><i class="fa-solid fa-check"></i></button>
-                            <button onclick="approveTx('${t.id}', false)" title="Tolak" class="px-2 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/45 border border-rose-400/40 text-rose-200"><i class="fa-solid fa-xmark"></i></button>
-                        ` : '<span class="text-slate-400 text-[11px]">—</span>'}
+                        ${t.status === 'Pending' ? `
+                            <button onclick="approveTx('${t.id}', true)" class="px-2 py-1 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/45 border border-emerald-400/40 text-emerald-200 text-[11px] mr-1" title="Setujui"><i class="fa-solid fa-check"></i></button>
+                            <button onclick="approveTx('${t.id}', false)" class="px-2 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/45 border border-rose-400/40 text-rose-200 text-[11px]" title="Tolak"><i class="fa-solid fa-xmark"></i></button>
+                        ` : '<span class="text-slate-500 text-[11px]">Selesai</span>'}
                     </td>
                 </tr>
-            `).join('') || '<tr><td colspan="10" class="text-center py-6 text-slate-400">Tidak ada transaksi sesuai filter.</td></tr>';
-        }
-
-        function approveTx(id, isApprove) {
-            const tx = transactions.find(t => t.id === id);
-            if (!tx || tx.status !== 'Pending') return;
-            const item = items.find(i => i.sku === tx.sku);
-            if (isApprove) {
-                if (item && tx.qty > item.stock) {
-                    showToast(`Gagal approve: stok ${item.name} hanya tersisa ${item.stock}.`, 'error');
-                    return;
-                }
-                tx.status = 'Approved';
-                if (item) item.stock = Math.max(0, item.stock - tx.qty);
-                showToast(`Transaksi ${id} disetujui! Stok terpotong.`, 'success');
-            } else {
-                tx.status = 'Rejected';
-                showToast(`Transaksi ${id} ditolak.`, 'warning');
-            }
-            saveData();
-            refreshAll();
+            `).join('') || '<tr><td colspan="10" class="text-center py-6 text-slate-400">Tidak ada log transaksi yang cocok dengan filter.</td></tr>';
         }
 
         function resetLogFilters() {
@@ -1423,24 +1468,49 @@ function jsonResponse(obj) {
             renderLogsTable();
         }
 
+        function approveTx(id, isApproved) {
+            const tx = transactions.find(t => t.id === id);
+            if (!tx || tx.status !== 'Pending') return;
+            if (isApproved) {
+                const item = items.find(i => i.sku === tx.sku);
+                if (item && tx.type === 'OUT') {
+                    if (tx.qty > item.stock) {
+                        showToast(`Gagal approve: stok ${item.name} tidak mencukupi.`, 'error');
+                        return;
+                    }
+                    item.stock = Math.max(0, item.stock - tx.qty);
+                }
+                tx.status = 'Approved';
+                showToast(`Transaksi ${id} disetujui.`, 'success');
+            } else {
+                tx.status = 'Rejected';
+                showToast(`Transaksi ${id} ditolak.`, 'info');
+            }
+            saveData();
+            refreshAll();
+
+            if (gsUrl) {
+                fetch(gsUrl, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ action: 'updateStatus', id, status: tx.status }) }).catch(() => {});
+            }
+        }
+
         function exportLogsCSV() {
-            const rows = getFilteredLogs();
             const header = ['ID', 'Tanggal', 'User', 'Tipe', 'SKU', 'Nama Barang', 'Qty', 'Keterangan', 'Status'];
-            const csv = [header.join(','), ...rows.map(r => [r.id, r.date, `"${getUserDisplayName(r.user)}"`, r.type, r.sku, `"${r.itemName}"`, r.qty, `"${r.note}"`, r.status].join(','))].join('\n');
+            const rows = transactions.map(t => [t.id, t.date, getUserDisplayName(t.user), t.type, t.sku, `"${t.itemName}"`, t.qty, `"${t.note}"`, t.status]);
+            const csv = [header.join(','), ...rows.map(r => r.join(','))].join('\n');
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `HCI-Control-Stock-Audit-${new Date().toISOString().split('T')[0]}.csv`;
+            a.download = `Log_Transaksi_HCI_${new Date().toISOString().split('T')[0]}.csv`;
             a.click();
-            URL.revokeObjectURL(url);
-            showToast('File CSV audit berhasil diunduh.', 'success');
+            showToast('Log transaksi berhasil diekspor ke CSV.', 'success');
         }
 
-        // ===================== ANALYTICS (ADMIN) =====================
+        // ===================== ANALYTICS =====================
         function renderAnalytics() {
-            const selectedSku = document.getElementById('analytics-sku-select').value || 'ALL';
-            const monthlyData = MONTHS.map(m =>
+            const selectedSku = document.getElementById('analytics-sku-select').value;
+            const monthlyTotals = MONTHS.map(m =>
                 transactions
                     .filter(t => t.date.startsWith(m) && t.type === 'OUT' && t.status !== 'Rejected' && (selectedSku === 'ALL' || t.sku === selectedSku))
                     .reduce((s, t) => s + Number(t.qty), 0)
@@ -1451,14 +1521,14 @@ function jsonResponse(obj) {
             analyticsChart = new Chart(ctx, {
                 type: 'bar',
                 data: {
-                    labels: MONTH_LABELS.map(m => `${m} 2026`),
+                    labels: MONTH_LABELS,
                     datasets: [{
                         label: selectedSku === 'ALL' ? 'Total Barang Keluar (Semua SKU)' : `Barang Keluar (${selectedSku})`,
-                        data: monthlyData,
+                        data: monthlyTotals,
                         backgroundColor: 'rgba(34, 211, 238, 0.55)',
                         borderColor: '#22d3ee',
                         borderWidth: 1.5,
-                        borderRadius: 10
+                        borderRadius: 8
                     }]
                 },
                 options: {
@@ -1472,9 +1542,7 @@ function jsonResponse(obj) {
                 }
             });
 
-            // Summary Table
-            const body = document.getElementById('analytics-table-body');
-            body.innerHTML = items.map(it => {
+            document.getElementById('analytics-table-body').innerHTML = items.map(it => {
                 const counts = MONTHS.map(m =>
                     transactions.filter(t => t.date.startsWith(m) && t.type === 'OUT' && t.status !== 'Rejected' && t.sku === it.sku)
                         .reduce((s, t) => s + Number(t.qty), 0)
@@ -1482,51 +1550,56 @@ function jsonResponse(obj) {
                 const total = counts.reduce((a, b) => a + b, 0);
                 const nov = counts[4], des = counts[5];
                 let trend = '<span class="text-slate-400">0%</span>';
-                if (nov === 0 && des > 0) trend = '<span class="text-amber-300">+100% ↑</span>';
-                else if (nov > 0) {
+                if (nov > 0) {
                     const pct = Math.round(((des - nov) / nov) * 100);
-                    trend = pct > 0 ? `<span class="text-amber-300">+${pct}% ↑</span>` : pct < 0 ? `<span class="text-emerald-300">${pct}% ↓</span>` : '<span class="text-slate-300">0%</span>';
+                    trend = pct > 0
+                        ? `<span class="text-amber-300"><i class="fa-solid fa-arrow-up mr-0.5"></i>+${pct}%</span>`
+                        : `<span class="text-emerald-300"><i class="fa-solid fa-arrow-down mr-0.5"></i>${pct}%</span>`;
+                } else if (des > 0) {
+                    trend = `<span class="text-amber-300">+${des} baru</span>`;
                 }
                 return `
                     <tr class="hover:bg-white/5 transition">
                         <td class="py-2.5 pr-3 font-mono text-cyan-300">${it.sku}</td>
-                        <td class="py-2.5 pr-3 text-white font-medium">${it.name}</td>
+                        <td class="py-2.5 pr-3 font-medium text-white">${it.name}</td>
                         ${counts.map(c => `<td class="py-2.5 px-2 text-right text-slate-200">${c}</td>`).join('')}
-                        <td class="py-2.5 px-2 text-right font-bold text-white">${total}</td>
-                        <td class="py-2.5 pl-2 text-right font-semibold">${trend}</td>
+                        <td class="py-2.5 px-2 text-right font-bold text-cyan-200">${total}</td>
+                        <td class="py-2.5 pl-2 text-right font-medium">${trend}</td>
                     </tr>
                 `;
             }).join('');
         }
 
         // ===================== GOOGLE SHEETS SETTINGS =====================
+        function copyGasCode() {
+            const code = document.getElementById('gas-code-block').innerText;
+            const ta = document.createElement('textarea');
+            ta.value = code;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Kode Google Apps Script berhasil disalin!', 'success');
+        }
+
         async function saveAndTestGSUrl() {
             const url = document.getElementById('gs-url-input').value.trim();
             gsUrl = url;
             localStorage.setItem('hci_gs_url', url);
             updateSyncStatus();
             if (!url) {
-                showToast('URL dikosongkan. Kembali ke Mode Lokal.', 'info');
+                showToast('Beralih ke mode LocalStorage.', 'info');
                 return;
             }
             try {
                 const res = await fetch(`${url}?action=ping`);
                 const data = await res.json();
                 showToast(data.message || 'Koneksi ke Google Sheets berhasil!', 'success');
+                syncFromGoogleSheets(false);
+                startAutoSync();
             } catch (e) {
                 showToast('URL disimpan. (Pastikan Web App sudah di-deploy dengan akses Anyone).', 'warning');
             }
-        }
-
-        function copyGasCode() {
-            const text = document.getElementById('gas-code-block').innerText;
-            const ta = document.createElement('textarea');
-            ta.value = text;
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            ta.remove();
-            showToast('Kode Code.gs berhasil disalin ke clipboard!', 'success');
         }
 
         // Close notif dropdown when clicking outside
